@@ -1,52 +1,59 @@
-# LFZ Battle
+# PokemonInAngular
 
-A clone of Pokemon Fire Red but with programming questions instead of Pokemon.
-Built with vanilla TypeScript.
+This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.1.8.
 
-  <p align="center">
-    <img src="./doc-images/title-screen.png">
-  </p>
+## Development server
 
-## Disclaimer
+To start a local development server, run:
 
-<p>
-  This game is only a parody.
-</p>
-<p>
-  I am not affiliated with the Nintendo Company, all assets in this application were taken from third party websites and not from the game itself.
-</p>
-<p>
-  Pokemon and All Respective Names, Images, and Sounds are Trademark &copy; of Nintendo 1996 - 2021.
-</p>
+```bash
+ng serve
+```
 
-## Technologies Used
+Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
-- Typescript
-- Webpack
-- Babel
+## Code scaffolding
 
-## How to Play
+Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
 
-- WASD - Move your character around
-- M - Unmute/Mute audio
-- SPACE - Interact with NPCs
+```bash
+ng generate component component-name
+```
 
-## Features
+For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
 
-- User can preload assets
-- User can walk around map
-- User can transition between maps
-- User can interact with npcs
-- User can battle npcs
-- User can hear audio
-- User can battle gym leaders
+```bash
+ng generate --help
+```
 
-## In-Game Screenshots
+## Building
 
-  <p align="center">
-    <img src="./doc-images/npc-chat.png">
-  </p>
+To build the project run:
 
-  <p align="center">
-    <img src="./doc-images/battle.png">
-  </p>
+```bash
+ng build
+```
+
+This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+
+## Running unit tests
+
+To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+
+```bash
+ng test
+```
+
+## Running end-to-end tests
+
+For end-to-end (e2e) testing, run:
+
+```bash
+ng e2e
+```
+
+Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+
+## Additional Resources
+
+For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

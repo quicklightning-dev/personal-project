@@ -33,3 +33,41 @@ Except of obvious part of adding more content beyond Route 1, the game doesn't s
 ### Graphics
 - aspect ratio
 - background color
+
+-------------------
+
+# LFZ Battle
+
+A clone of Pokémon Fire Red but with programming questions instead of Pokémon.
+Built with vanilla TypeScript.
+
+## Disclaimer
+
+
+  This game is only a parody.
+
+  I am not affiliated with the Nintendo Company, all assets in this application were taken from third party websites and not from the game itself.
+
+  Pokémon and All Respective Names, Images, and Sounds are Trademark &copy; of Nintendo 1996 - 2021.
+
+## Technologies Used
+
+- Typescript
+- Webpack
+- Babel
+
+## How to Play
+
+- WASD - Move your character around
+- M - Unmute/Mute audio
+- SPACE - Interact with NPCs
+
+## Features
+
+- User can preload assets
+- User can walk around map
+- User can transition between maps
+- User can interact with npcs
+- User can battle npcs
+- User can hear audio
+- User can battle gym leaders
