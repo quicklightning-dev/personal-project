@@ -1,0 +1,443 @@
+{
+  "home": [
+    {
+      "name": "Kevin",
+      "path": "./assets/images/players/npc-nerd.png",
+      "startingPosition": {
+        "x": 21,
+        "y": 6
+      },
+      "positionOnDOM": [672, 384],
+      "facingPosition": "up"
+    },
+    {
+      "name": "Tarun",
+      "path": "./assets/images/players/npc-tarun.png",
+      "startingPosition": {
+        "x": 43,
+        "y": 6
+      },
+      "positionOnDOM": [
+        1376,
+        384
+      ],
+      "facingPosition": "right"
+    },
+    {
+      "name": "Adison",
+      "path": "./assets/images/players/npc-adison.png",
+      "startingPosition": {
+        "x": 44,
+        "y": 6
+      },
+      "positionOnDOM": [
+        1408,
+        384
+      ],
+      "facingPosition": "left"
+    },
+    {
+      "name": "Sarah",
+      "path": "./assets/images/players/npc-sarah.png",
+      "startingPosition": {
+        "x": 16,
+        "y": 11
+      },
+      "positionOnDOM": [
+        512,
+        704
+      ],
+      "facingPosition": "right"
+    },
+    {
+      "name": "Christian",
+      "path": "./assets/images/players/npc-christian.png",
+      "startingPosition": {
+        "x": 34,
+        "y": 3
+      },
+      "positionOnDOM": [
+        1088,
+        192
+      ],
+      "facingPosition": "right"
+    }
+  ],
+  "pokemonCenter": [
+    {
+      "name": "Monique",
+      "path": "./assets/images/players/npc-blonde-girl.png",
+      "startingPosition": {
+        "x": 7,
+        "y": 1
+      },
+      "positionOnDOM": [
+        320,
+        128
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "battleTower": [
+    {
+      "name": "Blake",
+      "path": "./assets/images/players/npc-blake.png",
+      "startingPosition": {
+        "x": 9,
+        "y": 3
+      },
+      "positionOnDOM": [
+        288,
+        -128
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "casino": [
+    {
+      "name": "Evelyn",
+      "path": "./assets/images/players/npc-evelyn.png",
+      "startingPosition": {
+        "x": 10,
+        "y": 5
+      },
+      "positionOnDOM": [
+        352,
+        64
+      ],
+      "facingPosition": "right"
+    },
+    {
+      "name": "Mil",
+      "path": "./assets/images/players/npc-mil.png",
+      "startingPosition": {
+        "x": 7,
+        "y": 4
+      },
+      "positionOnDOM": [
+        256,
+        0
+      ],
+      "facingPosition": "left"
+    },
+    {
+      "name": "Matt",
+      "path": "./assets/images/players/npc-matt.png",
+      "startingPosition": {
+        "x": 10,
+        "y": 3
+      },
+      "positionOnDOM": [
+        352,
+        -64
+      ],
+      "facingPosition": "right"
+    },
+    {
+      "name": "Connor",
+      "path": "./assets/images/players/npc-connor.png",
+      "startingPosition": {
+        "x": 4,
+        "y": 4
+      },
+      "positionOnDOM": [
+        160,
+        0
+      ],
+      "facingPosition": "right"
+    },
+    {
+      "name": "Paul",
+      "path": "./assets/images/players/npc-paul.png",
+      "startingPosition": {
+        "x": 1,
+        "y": 3
+      },
+      "positionOnDOM": [
+        64,
+        -64
+      ],
+      "facingPosition": "left"
+    },
+    {
+      "name": "Noah",
+      "path": "./assets/images/players/npc-nerd.png",
+      "startingPosition": {
+        "x": 16,
+        "y": 3
+      },
+      "positionOnDOM": [
+        544,
+        -64
+      ],
+      "facingPosition": "right"
+    }
+  ],
+  "casinoRoom": [
+    {
+      "name": "John",
+      "path": "./assets/images/players/npc-nerd2.png",
+      "startingPosition": {
+        "x": 4,
+        "y": 1
+      },
+      "positionOnDOM": [
+        320,
+        0
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "homeHouse1": [
+    {
+      "name": "Annabelle",
+      "path": "./assets/images/players/npc-annabelle.png",
+      "startingPosition": {
+        "x": 4,
+        "y": 2
+      },
+      "positionOnDOM": [
+        320,
+        64
+      ],
+      "facingPosition": "right"
+    },
+    {
+      "name": "Google",
+      "path": "./assets/images/players/npc-google.png",
+      "startingPosition": {
+        "x": 0,
+        "y": 1
+      },
+      "positionOnDOM": [
+        192,
+        0
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "homeHouse2": [
+    {
+      "name": "Ada",
+      "path": "./assets/images/players/npc-tims-cat.png",
+      "startingPosition": {
+        "x": 4,
+        "y": 2
+      },
+      "positionOnDOM": [
+        320,
+        64
+      ],
+      "facingPosition": "right"
+    },
+    {
+      "name": "Farah",
+      "path": "./assets/images/players/npc-tims-cat.png",
+      "startingPosition": {
+        "x": 7,
+        "y": 2
+      },
+      "positionOnDOM": [
+        416,
+        64
+      ],
+      "facingPosition": "left"
+    }
+  ],
+  "lfzEntrance": [
+    {
+      "name": "TJ",
+      "path": "./assets/images/players/npc-tj.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 3
+      },
+      "positionOnDOM": [
+        192,
+        -256
+      ],
+      "facingPosition": "right"
+    },
+    {
+      "name": "Bill",
+      "path": "./assets/images/players/npc-bill.png",
+      "startingPosition": {
+        "x": 31,
+        "y": 1
+      },
+      "positionOnDOM": [
+        1024,
+        -384
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "gymEntrance": [
+    {
+      "name": "Cassandra",
+      "path": "./assets/images/players/npc-brunette-girl.png",
+      "startingPosition": {
+        "x": 0,
+        "y": 3
+      },
+      "positionOnDOM": [-64, -128],
+      "facingPosition": "right"
+    }
+  ],
+  "gymArena1PreBattle": [
+    {
+      "name": "Brett",
+      "path": "./assets/images/players/npc-brett.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 2
+      },
+      "positionOnDOM": [288, 64],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena2PreBattle": [
+    {
+      "name": "Cody",
+      "path": "./assets/images/players/npc-cody.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 2
+      },
+      "positionOnDOM": [288, 64],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena3PreBattle": [
+    {
+      "name": "Scott",
+      "path": "./assets/images/players/npc-scott.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 2
+      },
+      "positionOnDOM": [
+        288,
+        64
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena4PreBattle": [
+    {
+      "name": "Tim H",
+      "path": "./assets/images/players/npc-timh.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 4
+      },
+      "positionOnDOM": [
+        -256,
+        64
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena5PreBattle": [
+    {
+      "name": "Tim D",
+      "path": "./assets/images/players/npc-timd.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 3
+      },
+      "positionOnDOM": [
+        320,
+        -192
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena1PostBattle": [
+    {
+      "name": "Brett",
+      "path": "./assets/images/players/npc-brett.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 2
+      },
+      "positionOnDOM": [288, 128],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena2PostBattle": [
+    {
+      "name": "Cody",
+      "path": "./assets/images/players/npc-cody.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 2
+      },
+      "positionOnDOM": [
+        288,
+        128
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena3PostBattle": [
+    {
+      "name": "Scott",
+      "path": "./assets/images/players/npc-scott.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 2
+      },
+      "positionOnDOM": [
+        288,
+        128
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena4PostBattle": [
+    {
+      "name": "Tim H",
+      "path": "./assets/images/players/npc-timh.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 4
+      },
+      "positionOnDOM": [
+        288,
+        128
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena5PostBattle": [
+    {
+      "name": "Tim D",
+      "path": "./assets/images/players/npc-timd.png",
+      "startingPosition": {
+        "x": 6,
+        "y": 3
+      },
+      "positionOnDOM": [
+        320,
+        128
+      ],
+      "facingPosition": "down"
+    }
+  ],
+  "gymArena6": [
+    {
+      "name": "Uzair",
+      "path": "./assets/images/players/npc-uzair.png",
+      "startingPosition": {
+        "x": 5,
+        "y": 2
+      },
+      "positionOnDOM": [
+        320,
+        -64
+      ],
+      "facingPosition": "up"
+    }
+  ]
+}
