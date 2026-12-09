@@ -21,8 +21,8 @@ import gymArena5PostBattle from './gym-arena-5-post-battle.json'
 import gymArena6 from './gym-arena-6.json'
 import npcData from './npc.json'
 import dialogueData from './dialogue.json'
-import generalQuestions from './general-questions.json'
 import battleData from './battle.json'
+import { BattleMove } from '../interfaces'
 
 const levels = {
   home,
@@ -48,10 +48,17 @@ const levels = {
   gymArena6
 }
 
+const defaultMoves: BattleMove[] = [
+  { name: 'Tackle', power: 40, accuracy: 100, pp: 35, maxPp: 35, type: 'normal' },
+  { name: 'Quick Attack', power: 45, accuracy: 100, pp: 30, maxPp: 30, type: 'normal' },
+  { name: 'Razor Leaf', power: 55, accuracy: 95, pp: 25, maxPp: 25, type: 'grass' },
+  { name: 'Thunder Shock', power: 50, accuracy: 95, pp: 30, maxPp: 30, type: 'electric' }
+]
+
 export {
   levels,
   npcData,
   dialogueData,
   battleData,
-  generalQuestions
+  defaultMoves
 }

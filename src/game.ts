@@ -121,7 +121,12 @@ export default class Game {
     const fadeView = new PixiFadeView()
     this.pixi.overlay.addChild(fadeView.root)
     const transition = new Transition(this.taskQueue, fadeView)
-    const mapRenderer = new MapRenderer(mapView, (level: string) => mapUrlForPath(levels[level].path))
+    const mapRenderer = new MapRenderer(
+      mapView, (level: string) => {
+        const entry = level in levels ? levels[level as keyof typeof levels] : levels.home
+        return mapUrlForPath(entry.path)
+      }
+    )
 
     // Observer order matches the legacy game: transition first; camera reads the
     // player's pre-move position each tick, then the player moves.

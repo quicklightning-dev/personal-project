@@ -2,23 +2,12 @@ import { Assets, Container, Graphics, Rectangle, Sprite, Text, Texture } from 'p
 import { VIEW_WIDTH, VIEW_HEIGHT } from './pixi-app'
 import { mapUrlForPath, spriteUrlForPath } from './assets'
 
-/**
- * Battle questions/answers are code (CSS/HTML/JS) full of symbols (# < > { } / …)
- * that the pixel game-font lacks, so they use monospace — full glyph coverage and
- * the right look for code (the legacy game used sans-serif here for the same reason).
- */
 const BATTLE_FONT = 'monospace'
 
 /**
- * Pixi reimplementation of the legacy DOM battle components. Each class keeps
- * the exact method surface the Battle orchestrator (entities/battle/battle.ts)
- * calls — show/hide/set/damage/writeText/etc — so that orchestration is
- * preserved verbatim; only the rendering moved from DOM to Pixi.
- *
- * Transitions are eased per-tick (slides for fighters/UI, fades for backdrop/
- * arena/HP, a draining HP bar) to mirror the legacy CSS transitions. Each
- * component exposes update(); createPixiBattle returns an aggregate updater the
- * game calls every frame.
+ * Pixi reimplementation of the battle UI components. Each class exposes
+ * show/hide/set/damage/writeText/etc. to the Battle orchestrator
+ * (entities/battle/battle.ts).
  */
 
 const ARENA_W = 640
@@ -114,7 +103,7 @@ abstract class Fighter {
   show(): void { this._targetX = this._shownX }
   hide(): void { this._targetX = this._hiddenX }
   update(): void { this.root.position.x = approach(this.root.position.x, this._targetX, SLIDE_FACTOR, 0.5) }
-  /** Blink six times (legacy damage animation). */
+  /** Blink six times on hit. */
   damage(): Promise<void> {
     return new Promise(resolve => {
       let blinks = 6
@@ -140,7 +129,7 @@ class PlayerFighter extends Fighter {
 
 class EnemyFighter extends Fighter {
   private readonly _frames: Record<string, Texture> = {}
-  // [col, row] in the 4x4 fighters sheet (legacy index mapping).
+  // [col, row] in the 4x4 fighters sheet.
   private static readonly MAP: Record<string, [number, number]> = {
     Brett: [0, 0], Scott: [0, 1], Christian: [0, 2],
     TimD: [1, 0], Uzair: [1, 1],
@@ -235,10 +224,10 @@ abstract class UI {
   update(): void { this.root.position.x = approach(this.root.position.x, this._targetX, SLIDE_FACTOR, 0.5) }
 }
 
-/** Enemy message box with typewriter. */
+/** Battle dialogue / status box with typewriter. */
 class EnemyUI extends UI {
   private readonly _text: Text
-  private _intervalId: number = null
+  private _intervalId: number | null = null
   constructor() {
     super(false)
     this._text = new Text({
@@ -252,10 +241,13 @@ class EnemyUI extends UI {
     return new Promise(resolve => {
       const message = text.split('')
       this._text.text = ''
-      clearInterval(this._intervalId)
+      if (this._intervalId !== null) clearInterval(this._intervalId)
       this._intervalId = window.setInterval(() => {
         if (!message.length) {
-          clearInterval(this._intervalId)
+          if (this._intervalId !== null) {
+            clearInterval(this._intervalId)
+            this._intervalId = null
+          }
           return resolve()
         }
         this._text.text += message.shift()
@@ -265,14 +257,14 @@ class EnemyUI extends UI {
   reset(): void { this._text.text = '' }
 }
 
-type AnswerMark = 'correct' | 'wrong' | undefined
+type MoveMark = 'hit' | 'miss' | undefined
 
-/** Player answer box: 4 choices with selection + correct/wrong highlighting. */
+/** Player move menu: 4 move slots with cursor selection and hit/miss highlighting. */
 class PlayerUI extends UI {
-  private readonly _answers: Text[] = []
-  private _raw: string[] = ['', '', '', '']
-  private readonly _marks: AnswerMark[] = [undefined, undefined, undefined, undefined]
-  private _selectedAnswer = 0
+  private readonly _moveTexts: Text[] = []
+  private _rawMoves: string[] = ['', '', '', '']
+  private readonly _marks: MoveMark[] = [undefined, undefined, undefined, undefined]
+  private _selectedIndex = 0
   constructor() {
     super(true)
     for (let i = 0; i < 4; i++) {
@@ -281,42 +273,48 @@ class PlayerUI extends UI {
         style: { fontFamily: BATTLE_FONT, fontSize: 12, fill: 0x000000, wordWrap: true, wordWrapWidth: UI_W - 28 }
       })
       text.position.set(12, 8 + i * 22)
-      this._answers.push(text)
+      this._moveTexts.push(text)
       this.root.addChild(text)
     }
     this.redraw()
   }
   private redraw(): void {
-    for (let i = 0; i < this._answers.length; i++) {
-      const text = this._answers[i]
-      text.text = (i === this._selectedAnswer ? '> ' : '  ') + (this._raw[i] || '')
+    for (let i = 0; i < this._moveTexts.length; i++) {
+      const text = this._moveTexts[i]
+      text.text = (i === this._selectedIndex ? '> ' : '  ') + (this._rawMoves[i] || '')
       const mark = this._marks[i]
-      text.style.fill = mark === 'correct' ? 0x2ecc40
-        : mark === 'wrong' ? 0xff4136
-        : i === this._selectedAnswer ? 0xb8860b
+      text.style.fill = mark === 'hit' ? 0x2ecc40
+        : mark === 'miss' ? 0xff4136
+        : i === this._selectedIndex ? 0xb8860b
         : 0x000000
     }
   }
-  setAnswers(answers: string[]): void {
-    this._raw = answers.slice()
+  setMoves(moves: string[]): void {
+    this._rawMoves = moves.slice()
     this.redraw()
   }
-  get selectedAnswer(): number { return this._selectedAnswer }
-  setCorrect(): void { this._marks[this._selectedAnswer] = 'correct'; this.redraw() }
-  setWrong(): void { this._marks[this._selectedAnswer] = 'wrong'; this.redraw() }
+  setAnswers(answers: string[]): void { this.setMoves(answers) }
+  get selectedMove(): number { return this._selectedIndex }
+  get selectedAnswer(): number { return this._selectedIndex }
+  setMoveHit(): void { this._marks[this._selectedIndex] = 'hit'; this.redraw() }
+  setMoveMiss(): void { this._marks[this._selectedIndex] = 'miss'; this.redraw() }
+  setCorrect(): void { this.setMoveHit() }
+  setWrong(): void { this.setMoveMiss() }
   resetSelection(): void {
     this._marks.fill(undefined)
-    this._selectedAnswer = 0
+    this._selectedIndex = 0
     this.redraw()
   }
-  selectNextAnswer(): void {
-    this._selectedAnswer = (this._selectedAnswer + 1) % this._answers.length
+  selectNextMove(): void {
+    this._selectedIndex = (this._selectedIndex + 1) % this._moveTexts.length
     this.redraw()
   }
-  selectPreviousAnswer(): void {
-    this._selectedAnswer = (this._selectedAnswer - 1 + this._answers.length) % this._answers.length
+  selectPreviousMove(): void {
+    this._selectedIndex = (this._selectedIndex - 1 + this._moveTexts.length) % this._moveTexts.length
     this.redraw()
   }
+  selectNextAnswer(): void { this.selectNextMove() }
+  selectPreviousAnswer(): void { this.selectPreviousMove() }
 }
 
 export interface PixiBattleComponents {

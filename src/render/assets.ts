@@ -4,10 +4,13 @@
  * (legacy build dir); a later milestone can relocate them without touching
  * call sites.
  */
-import playerSheetUrl from '../../docs/assets/images/players/player.png'
-import loadingScreenUrl from '../../docs/assets/images/loading-screen.png'
-import pressStartUrl from '../../docs/assets/fonts/PressStart2P-Regular.ttf?url'
-import fireRedUrl from '../../docs/assets/fonts/Pokmon-FireRed--LeafGreen-Font-Recreation.ttf?url'
+export function assetUrl(relativePath: string): string {
+  const normalized = relativePath.replace(/^\/+/, '')
+  return new URL(`../../${normalized}`, import.meta.url).href
+}
+
+export const playerSheetUrl = assetUrl('docs/assets/images/players/player.png')
+export const loadingScreenUrl = assetUrl('docs/assets/images/loading-screen.png')
 
 export const PLAYER_SHEET_URL = playerSheetUrl
 export const LOADING_SCREEN_URL = loadingScreenUrl

@@ -14,12 +14,13 @@ export class Player extends Observer {
   public isInteraction: Function
   public getInteraction: Function
   private _taskQueue: TaskQueue
-  private _position: Position
+  private _position: Position | null = null
   /** Player position in viewport pixels (top-left origin). Was DOM left/top. */
   private _screen: { left: number; top: number }
   private _currentLevel: keyof Levels
   private _storedBackgroundPositions: StoredBackgroundPositions
   private _currentFacingPosition: keyof Movements
+
   constructor(
     taskQueue: TaskQueue,
     currentLevel: keyof Levels,
@@ -45,6 +46,7 @@ export class Player extends Observer {
     this.isInteraction = isInteraction
     this.getInteraction = getInteraction
   }
+
   handleUpdate({ name, action }: Task): void {
     if (!this._acceptedTasks.has(name)) return
     switch (name) {
@@ -59,6 +61,7 @@ export class Player extends Observer {
       break
     }
   }
+
   resetGym(): void {
     [
       'gymEntrance',
@@ -75,17 +78,32 @@ export class Player extends Observer {
       'gymArena6'
     ].forEach(l => delete this._storedBackgroundPositions[l])
   }
-  getTargetedPosition(direction: keyof Movements): Position {
+
+getTargetedPosition(direction: keyof Movements): Position {
+    if (!this._position) return { x: 0, y: 0 }
     const position: Position = { ...this._position }
     const movements: Movements = {
-      up: p => p.y--,
-      down: p => p.y++,
-      left: p => p.x--,
-      right: p => p.x++
+      up: p => {
+        if (p) return p.y--
+        return 0
+      },
+      down: p => {
+        if (p) return p.y++
+        return 0
+      },
+      left: p => {
+        if (p) return p.x--
+        return 0
+      },
+      right: p => {
+        if (p) return p.x++
+        return 0
+      }
     }
     movements[direction](position)
     return position
   }
+
   handleMovement(direction: keyof Movements): void {
     const position = this.getTargetedPosition(direction)
     const { x, y } = position
@@ -106,6 +124,7 @@ export class Player extends Observer {
       this._taskQueue.addTask(new Task('wall-bump'))
     }
   }
+
   handleSceneTransitionStart(action: any) {
     this._storedBackgroundPositions[this._currentLevel] = this.screenPos
     const {
@@ -134,6 +153,7 @@ export class Player extends Observer {
       }
     ))
   }
+
   updateScreenPos(direction: keyof Movements): void {
     let { left, top } = this._screen
     const movements: Movements = {
@@ -145,21 +165,27 @@ export class Player extends Observer {
     movements[direction]()
     this.setScreenPos(left, top)
   }
+
   setFacingPosition(direction: keyof Movements): void {
     this._currentFacingPosition = direction
     this.view.setFacing(direction)
   }
+
   get screenPos(): number[] {
     return [this._screen.left, this._screen.top]
   }
+  
   setScreenPos(left: number, top: number, immediate = false): void {
     this._screen = { left, top }
     this.view.setPosition(left, top, immediate)
   }
+
   setInitialScreenPos(): void {
+    if (!this._position) return
     const { x, y } = this._position
     this.setScreenPos(x * this.width, y * this.height, true)
   }
+
   init(startingPosition: Position): void {
     this._position = startingPosition
     this.setFacingPosition('down')

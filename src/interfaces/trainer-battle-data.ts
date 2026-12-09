@@ -1,7 +1,7 @@
-import { Task } from "../helpers";
-import { Question } from "./";
+import { Task } from '../helpers'
+import { BattleMove } from './battle-move'
 
-export interface QuestionData {
+export interface TrainerBattleData {
   name: string
   sprite: string
   title: string
@@ -10,9 +10,9 @@ export interface QuestionData {
   arena: string
   losingMessage: string
   winningMessage: string
-  questions: Question[]
   damageToEnemy: number
   damageToPlayer: number
-  onWin: Task
-  onLoss: Task
+  onWin: Task | null
+  onLoss: Task | null
+  enemyMoves?: BattleMove[]
 }

@@ -1,14 +1,14 @@
-import { Task } from "./"
+import { Task } from './'
 
 export class TaskQueue {
   private _tasks: Array<Task>
   constructor() {
     this._tasks = []
   }
-  get currentTask () {
+  get currentTask() {
     return this._tasks[0] || null
   }
-  get isTaskAvailable () {
+  get isTaskAvailable() {
     return !!this._tasks[0]
   }
   addTask(task: Task): void {

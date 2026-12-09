@@ -17,11 +17,12 @@ const OPPOSITE: Record<Direction, Direction> = {
  */
 export class NPCManager extends Observer {
   private _view: NpcView
-  private _currentLevel: string
+  private _currentLevel: keyof typeof npcData
   private _resolveUrl: (path: string) => string
+
   constructor(
     view: NpcView,
-    currentLevel: string,
+    currentLevel: keyof typeof npcData,
     resolveUrl: (path: string) => string
   ) {
     super()
@@ -30,6 +31,7 @@ export class NPCManager extends Observer {
     this._resolveUrl = resolveUrl
     this._acceptedTasks = new Set(['scene-transition-start', 'npc-interaction-start'])
   }
+
   handleUpdate({ name, action }: Task): void {
     switch (name) {
       case 'scene-transition-start':
@@ -40,18 +42,22 @@ export class NPCManager extends Observer {
       break
     }
   }
+
   /** Render the starting level's NPCs. */
   init(): void {
     this.buildLevel(this._currentLevel)
   }
-  private handleSceneTransitionStart({ level }: any): void {
+
+  private handleSceneTransitionStart({ level }: { level: keyof typeof npcData }): void {
     this._currentLevel = level
     this.buildLevel(level)
   }
+
   private handleNPCInteractionStart({ name, playerFacingPosition }: any): void {
     this._view.faceNpc(name, OPPOSITE[playerFacingPosition as Direction])
   }
-  private buildLevel(level: string): void {
+  
+  private buildLevel(level: keyof typeof npcData): void {
     const data = npcData[level] || []
     const placements: NpcPlacement[] = data.map((d: any) => ({
       name: d.name,

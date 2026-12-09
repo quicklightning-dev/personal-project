@@ -1,259 +1,520 @@
-function Battle(pokemon1, pokemon2) {
-    this.pokemon1 = pokemon1
-    this.pokemon2 = pokemon2
-    this.action = "FIGHT"
-    this.hasChosenAction = false
-    this.hasChosenAttack = false
-    this.fleeing = false
-    this.enteringBattle = true
-    this.pokemon1AttackNumber = 1
-    this.pokemon2AttackNumber = 1
-    this.firstAttacker = 1
+import { Delay, Task, TaskQueue } from '../../helpers'
+import { Observer } from '../'
+import { battleData, defaultMoves } from '../../data'
+import { BattleMove, Levels, TrainerBattleData } from '../../interfaces'
+import { PixiBattleComponents } from '../../render/pixi-battle'
 
-    // Messages
-    this.faintMessage = false
-    this.faintMessageConfirmed = false
-    this.pokemon1AttackMessage = false
-    this.pokemon2AttackMessage = false
+type LevelBattleMap = (typeof battleData)[keyof typeof battleData]
+type BattleMenuAction = 'FIGHT' | 'PKMN' | 'ITEM' | 'RUN'
 
-    this.inputDelay = 200        // ms
-    this.lastInput = new Date()
-    this.messageDelay = 1000      // ms
-    this.lastMessage = new Date(-this.messageDelay) // to not create a delay in the beginning
+export interface BattlerPokemon {
+  name: string
+  health: number
+  maxHealth: number
+  stat_speed: number
+  amountOfAttacks: number
+  moves: BattleMove[]
+  getAttack(attackNumber: number): BattleMove
+  attack(attackNumber: number, target: BattlerPokemon): number
 }
 
-Battle.prototype.render = function () {
-    context.fillStyle = "#000000"
-    context.font = "20px Georgia"
+function createDefaultBattler(name: string, speed: number, health = 100): BattlerPokemon {
+  const moves = defaultMoves.map((move) => ({ ...move }))
+  return {
+    name,
+    health,
+    maxHealth: health,
+    stat_speed: speed,
+    amountOfAttacks: moves.length,
+    moves,
+    getAttack(attackNumber: number): BattleMove {
+      const index = Math.max(0, Math.min(moves.length - 1, attackNumber - 1))
+      return moves[index]
+    },
+    attack(attackNumber: number, target: BattlerPokemon): number {
+      const move = this.getAttack(attackNumber)
+      if (move.pp <= 0 || Math.random() * 100 > move.accuracy) {
+        return 0
+      }
+      move.pp -= 1
+      const variance = 0.85 + Math.random() * 0.15
+      const raw = (move.power * 0.4 * variance) - (target === this ? 0 : 0)
+      return Math.max(1, Math.round(raw))
+    }
+  }
+}
 
-    this.pokemon1.renderBack(90, 110)
-    this.pokemon2.renderFront(10, 20)
-    this.pokemon1.renderStats(140, 150)
-    this.pokemon2.renderStats(10, 50)
+export class Battle extends Observer {
+  private _taskQueue: TaskQueue
+  private _currentLevel: keyof Levels
+  private _battleData: typeof battleData
+  private _currentLevelData: LevelBattleMap[keyof LevelBattleMap] | null = null
+  private _selectedTrainer: TrainerBattleData | null = null
+  private _battleComponents: PixiBattleComponents
 
-    context.rect(10, 210, 230, 80)
-    context.stroke()
+  private _pokemon1: BattlerPokemon
+  private _pokemon2: BattlerPokemon
+  private _action: BattleMenuAction = 'FIGHT'
+  private _hasChosenAction = false
+  private _hasChosenAttack = false
+  private _fleeing = false
+  private _enteringBattle = true
+  private _pokemon1AttackNumber = 1
+  private _pokemon2AttackNumber = 1
+  private _firstAttacker: 1 | 2 = 1
 
-    if (this.enteringBattle) {
-        context.fillText("Wild " + this.pokemon2.name, 15, 230)
-        context.fillText("appeared!", 15, 250)
-    } else if (this.pokemon1AttackMessage && !(this.firstAttacker == 2 && this.pokemon2AttackMessage)) {
-        context.fillText(this.pokemon1.name + " used", 15, 230)
-        context.fillText(this.pokemon1.getAttack(this.pokemon1AttackNumber).name + "!", 15, 250)
-    } else if (this.pokemon2AttackMessage) {
-        context.fillText("Enemy " + this.pokemon2.name, 15, 230)
-        context.fillText("used " + this.pokemon2.getAttack(this.pokemon2AttackNumber).name + "!", 15, 250)
-    } else if (this.faintMessage) {
-        if (this.hasWon()) {
-            context.fillText("Enemy " + this.pokemon2.name, 15, 230)
-            context.fillText("fainted!", 15, 250)
+  private _faintMessage = false
+  private _faintMessageConfirmed = false
+  private _pokemon1AttackMessage = false
+  private _pokemon2AttackMessage = false
+
+  private _inputDelay = 200
+  private _lastInput = new Date()
+  private _messageDelay = 1000
+  private _lastMessage = new Date(Date.now() - this._messageDelay)
+  private _isBusy = false
+
+  constructor(taskQueue: TaskQueue, currentLevel: keyof Levels, components: PixiBattleComponents) {
+    super()
+    this._acceptedTasks = new Set(['scene-transition-start', 'battle-start', 'battle-end', 'battle'])
+    this._currentLevel = currentLevel
+    this._taskQueue = taskQueue
+    this._battleData = battleData
+    this._currentLevelData = this._battleData[currentLevel as keyof typeof battleData]
+    this._battleComponents = components
+    this._pokemon1 = createDefaultBattler('Player', 50, 100)
+    this._pokemon2 = createDefaultBattler('Opponent', 45, 100)
+  }
+
+  handleUpdate({ name, action }: Task): void {
+    switch (name) {
+      case 'battle-start':
+        void this.handleBattleStart(action)
+        break
+      case 'battle-end':
+        void this.handleBattleEnd(Boolean(action))
+        break
+      case 'scene-transition-start':
+        this.handleSceneTransitionStart(action)
+        break
+      case 'battle':
+        void this.handleBattle(action)
+        break
+    }
+  }
+
+  recentlyReceivedInput(): boolean {
+    return Date.now() - this._lastInput.getTime() < this._inputDelay
+  }
+
+  recentlyReceivedMessage(): boolean {
+    return Date.now() - this._lastMessage.getTime() < this._messageDelay
+  }
+
+  hasWon(): boolean {
+    return this._pokemon2.health <= 0 || this._battleComponents.enemyHP.isDead
+  }
+
+  hasLost(): boolean {
+    return this._pokemon1.health <= 0 || this._battleComponents.playerHP.isDead
+  }
+
+  back(): void {
+    if (this._hasChosenAction && this._action === 'RUN') {
+      void this.select()
+    } else if (this._hasChosenAction) {
+      this._hasChosenAction = false
+      this.refreshMenuDisplay()
+    }
+  }
+
+  selectLeft(): void {
+    if (this._hasChosenAction || this._enteringBattle) return
+    if (this._action === 'PKMN') this._action = 'FIGHT'
+    if (this._action === 'RUN') this._action = 'ITEM'
+    this.refreshMenuDisplay()
+  }
+
+  selectRight(): void {
+    if (this._hasChosenAction || this._enteringBattle) return
+    if (this._action === 'FIGHT') this._action = 'PKMN'
+    if (this._action === 'ITEM') this._action = 'RUN'
+    this.refreshMenuDisplay()
+  }
+
+  selectUp(): void {
+    if (this._enteringBattle) return
+    if (!this._hasChosenAction) {
+      if (this._action === 'ITEM') this._action = 'FIGHT'
+      if (this._action === 'RUN') this._action = 'PKMN'
+      this.refreshMenuDisplay()
+    } else if (this._action === 'FIGHT') {
+      if (1 < this._pokemon1AttackNumber) {
+        this._pokemon1AttackNumber--
+      } else {
+        this._pokemon1AttackNumber = this._pokemon1.amountOfAttacks
+      }
+      this._battleComponents.playerUI.selectPreviousMove()
+      this.updateSelectedMovePrompt()
+    }
+  }
+
+  selectDown(): void {
+    if (this._enteringBattle) return
+    if (!this._hasChosenAction) {
+      if (this._action === 'FIGHT') this._action = 'ITEM'
+      if (this._action === 'PKMN') this._action = 'RUN'
+      this.refreshMenuDisplay()
+    } else if (this._action === 'FIGHT') {
+      if (this._pokemon1AttackNumber < this._pokemon1.amountOfAttacks) {
+        this._pokemon1AttackNumber++
+      } else {
+        this._pokemon1AttackNumber = 1
+      }
+      this._battleComponents.playerUI.selectNextMove()
+      this.updateSelectedMovePrompt()
+    }
+  }
+
+  async select(): Promise<void> {
+    this._lastInput = new Date()
+
+    if (this._enteringBattle) {
+      this._enteringBattle = false
+      this._hasChosenAction = false
+      this._action = 'FIGHT'
+      this.refreshMenuDisplay()
+      await this._battleComponents.enemyUI.writeText('What will you do?')
+      this._battleComponents.playerUI.show()
+      return
+    }
+
+    if (this._faintMessage) {
+      this._faintMessage = false
+      this._faintMessageConfirmed = true
+      await this.finishBattle(this.hasLost())
+      return
+    }
+
+    if (this._hasChosenAction && this._action === 'FIGHT') {
+      this._pokemon1AttackNumber = this._battleComponents.playerUI.selectedMove + 1
+      this._hasChosenAttack = true
+      this._hasChosenAction = false
+      await this.resolveTurn()
+      return
+    }
+
+    if (!this._hasChosenAction && this._action === 'FIGHT') {
+      this._hasChosenAction = true
+      this.refreshMoveList()
+      this.updateSelectedMovePrompt()
+      this._battleComponents.playerUI.show()
+      return
+    }
+
+    if (!this._hasChosenAction && (this._action === 'RUN' || this._action === 'PKMN' || this._action === 'ITEM')) {
+      if (this._action === 'RUN') {
+        this._hasChosenAction = true
+        await this._battleComponents.enemyUI.writeText('Got away safely!')
+        this._fleeing = true
+        this._taskQueue.addTask(new Task('battle-end', false))
+      } else {
+        await this._battleComponents.enemyUI.writeText(`${this._action} is not available right now.`)
+      }
+    }
+  }
+
+  private refreshMenuDisplay(): void {
+    const actions: BattleMenuAction[] = ['FIGHT', 'PKMN', 'ITEM', 'RUN']
+    this._battleComponents.playerUI.setMoves(actions)
+  }
+
+  private refreshMoveList(): void {
+    const labels = this._pokemon1.moves.map(
+      (move) => `${move.name.toUpperCase()} (${move.pp}/${move.maxPp})`
+    )
+    this._battleComponents.playerUI.setMoves(labels)
+  }
+
+  private updateSelectedMovePrompt(): void {
+    const move = this._pokemon1.getAttack(this._pokemon1AttackNumber)
+    void this._battleComponents.enemyUI.writeText(
+      `TYPE/${move.type.toUpperCase()}  PP ${move.pp}/${move.maxPp}`
+    )
+  }
+
+  private async resolveTurn(): Promise<void> {
+    if (this._isBusy || !this._hasChosenAttack) return
+    this._isBusy = true
+    this._hasChosenAttack = false
+    this._taskQueue.addTask(new Task('disable-input'))
+
+    const { playerUI, enemyUI, playerHP, enemyHP, playerFighter, enemyFighter } = this._battleComponents
+
+    this._pokemon2AttackNumber = Math.floor(Math.random() * this._pokemon2.amountOfAttacks) + 1
+    const pokemon1Damage = this._pokemon1.attack(this._pokemon1AttackNumber, this._pokemon2)
+    const pokemon2Damage = this._pokemon2.attack(this._pokemon2AttackNumber, this._pokemon1)
+
+    this._lastMessage = new Date()
+    this._firstAttacker = this._pokemon2.stat_speed <= this._pokemon1.stat_speed ? 1 : 2
+
+    const applyFirstAttack = async (): Promise<void> => {
+      if (this._firstAttacker === 1) {
+        this._pokemon1AttackMessage = true
+        const move = this._pokemon1.getAttack(this._pokemon1AttackNumber)
+        await enemyUI.writeText(`${this._pokemon1.name} used ${move.name}!`)
+        if (pokemon1Damage > 0) {
+          this._pokemon2.health = Math.max(0, this._pokemon2.health - pokemon1Damage)
+          enemyHP.setDamageCounter(this._selectedTrainer?.damageToEnemy ?? pokemon1Damage * 4)
+          enemyHP.damage()
+          this._taskQueue.addTask(new Task('battle-damage'))
+          await enemyFighter.damage()
         } else {
-            context.fillText(this.pokemon1.name, 15, 230)
-            context.fillText("fainted!", 15, 250)
+          await enemyUI.writeText(`${move.name} missed!`)
         }
-    } else if (!this.hasChosenAction) {
-        context.rect(70, 210, 170, 80)
-        context.stroke()
-        context.fillText("FIGHT", 80, 240)
-        context.fillText("PKMN", 160, 240)
-        context.fillText("ITEM", 80, 280)
-        context.fillText("RUN", 160, 280)
-        this.drawCursor()
-    } else if (this.action === "FIGHT") {
-        context.rect(70, 210, 170, 80)
-        context.stroke()
-        context.fillText(this.pokemon1.attack1.name.toUpperCase(), 80, 230)
-        context.fillText(this.pokemon1.attack2.name.toUpperCase(), 80, 250)
-        context.fillText(this.pokemon1.attack3.name.toUpperCase(), 80, 270)
-        context.fillText(this.pokemon1.attack4.name.toUpperCase(), 80, 290)
-
-        context.beginPath()
-        context.rect(10, 140, 120, 70)
-        context.fillStyle = "#D3ECE5"
-        context.fill()
-        context.fillStyle = "#000000"
-        context.stroke()
-        var markedAttack = this.pokemon1.getAttack(this.pokemon1AttackNumber)
-        context.fillText("TYPE/", 20, 160)
-        context.fillText(markedAttack.type, 30, 180)
-        context.fillText(markedAttack.PP + "/" + markedAttack.maxPP, 60, 200)
-
-        this.drawCursor()
-    } else if (this.action === "RUN") {
-        context.fillText("Got away safely!", 15, 230)
-    }
-}
-
-Battle.prototype.update = function () {
-    if (this.recentlyReceivedInput()) return
-    if (this.recentlyReceivedMessage()) return
-
-    this.hasChosenAttack = false
-
-    if (this.pokemon1AttackMessage && !(this.firstAttacker == 2 && this.pokemon2AttackMessage)) {
-        if (this.pokemon2AttackMessage) this.lastMessage = new Date()
-        this.pokemon1AttackMessage = false
-        return
-    } else if (this.pokemon2AttackMessage) {
-        if (this.pokemon1AttackMessage) this.lastMessage = new Date()
-        this.pokemon2AttackMessage = false
-        return
-    }
-
-    for (var key in keysDown) {
-        var value = Number(key)
-        if (value == 8) this.back()        // backspace
-        else if (value == 13) this.select()      // enter
-        else if (value == 37) this.selectLeft()  // left  arrow
-        else if (value == 38) this.selectUp()    // up    arrow
-        else if (value == 39) this.selectRight() // right arrow
-        else if (value == 40) this.selectDown()  // down  arrow
-        if (value == 13 || value == 37 || value == 38 || value == 39 || value == 40) {
-            this.lastInput = new Date()
-            break              // No multiple moves
-        }
-    }
-
-    if (this.hasChosenAttack) {
-        this.pokemon2AttackNumber = Math.floor(Math.random() * this.pokemon2.amountOfAttacks) + 1
-        var pokemon1Damage = this.pokemon1.attack(this.pokemon1AttackNumber, this.pokemon2)
-        var pokemon2Damage = this.pokemon2.attack(this.pokemon2AttackNumber, this.pokemon1)
-
-        this.lastMessage = new Date()
-        if (this.pokemon2.stat_speed <= this.pokemon1.stat_speed) {
-            this.firstAttacker = 1
+        this._pokemon1AttackMessage = false
+      } else {
+        this._pokemon2AttackMessage = true
+        const move = this._pokemon2.getAttack(this._pokemon2AttackNumber)
+        await enemyUI.writeText(`Enemy ${this._pokemon2.name} used ${move.name}!`)
+        if (pokemon2Damage > 0) {
+          this._pokemon1.health = Math.max(0, this._pokemon1.health - pokemon2Damage)
+          playerHP.setDamageCounter(this._selectedTrainer?.damageToPlayer ?? pokemon2Damage * 4)
+          playerHP.damage()
+          this._taskQueue.addTask(new Task('battle-damage'))
+          await playerFighter.damage()
         } else {
-            this.firstAttacker = 2
+          await enemyUI.writeText(`${move.name} missed!`)
         }
+        this._pokemon2AttackMessage = false
+      }
+    }
 
-        if (this.firstAttacker == 1) {
-            this.pokemon1AttackMessage = true
-            this.pokemon2.health -= pokemon1Damage
+    const applySecondAttack = async (): Promise<void> => {
+      if (this._firstAttacker === 1) {
+        this._pokemon2AttackMessage = true
+        const move = this._pokemon2.getAttack(this._pokemon2AttackNumber)
+        await enemyUI.writeText(`Enemy ${this._pokemon2.name} used ${move.name}!`)
+        if (pokemon2Damage > 0) {
+          this._pokemon1.health = Math.max(0, this._pokemon1.health - pokemon2Damage)
+          playerHP.setDamageCounter(this._selectedTrainer?.damageToPlayer ?? pokemon2Damage * 4)
+          playerHP.damage()
+          this._taskQueue.addTask(new Task('battle-damage'))
+          await playerFighter.damage()
         } else {
-            this.pokemon2AttackMessage = true
-            this.pokemon1.health -= pokemon2Damage
+          await enemyUI.writeText(`${move.name} missed!`)
         }
-
-        var gameOver = this.hasWon() || this.hasLost()
-        if (gameOver) {
-            // don't attack
-        } else if (this.firstAttack == 1) {
-            this.pokemon2AttackMessage = true
-            this.pokemon1.health -= pokemon2Damage
+        this._pokemon2AttackMessage = false
+      } else {
+        this._pokemon1AttackMessage = true
+        const move = this._pokemon1.getAttack(this._pokemon1AttackNumber)
+        await enemyUI.writeText(`${this._pokemon1.name} used ${move.name}!`)
+        if (pokemon1Damage > 0) {
+          this._pokemon2.health = Math.max(0, this._pokemon2.health - pokemon1Damage)
+          enemyHP.setDamageCounter(this._selectedTrainer?.damageToEnemy ?? pokemon1Damage * 4)
+          enemyHP.damage()
+          this._taskQueue.addTask(new Task('battle-damage'))
+          await enemyFighter.damage()
         } else {
-            this.pokemon1AttackMessage = true
-            this.pokemon2.health -= pokemon1Damage
+          await enemyUI.writeText(`${move.name} missed!`)
         }
+        this._pokemon1AttackMessage = false
+      }
     }
 
-    if ((this.hasWon() || this.hasLost()) && this.faintMessageConfirmed) {
-        MODE = "Roam"
-    } else if (this.hasWon()) {
-        this.faintMessage = true
-    } else if (this.hasLost()) {
-        this.faintMessage = true
-    } else if (this.fleeing) {
-        MODE = "Roam"
+    await applyFirstAttack()
+    await Delay.delay(400)
+
+    if (!this.hasWon() && !this.hasLost()) {
+      await applySecondAttack()
+      await Delay.delay(400)
     }
 
-}
-
-Battle.prototype.hasWon = function () {
-    return this.pokemon2.health <= 0
-}
-
-Battle.prototype.hasLost = function () {
-    return this.pokemon1.health <= 0
-}
-
-Battle.prototype.back = function () {
-    if (this.hasChosenAction && this.action === "RUN") {
-        this.select()
-    } else if (this.hasChosenAction) {
-        this.hasChosenAction = false
+    if (this.hasWon() || this.hasLost()) {
+      this._faintMessage = true
+      const faintText = this.hasWon()
+        ? `Enemy ${this._pokemon2.name} fainted!`
+        : `${this._pokemon1.name} fainted!`
+      await enemyUI.writeText(faintText)
+      await Delay.delay(500)
+      await this.finishBattle(this.hasLost())
+      return
     }
-}
 
-Battle.prototype.selectLeft = function () {
-    if (this.hasChosenAction || this.enteringBattle) return
-    if (this.action === "PKMN") this.action = "FIGHT"
-    if (this.action === "RUN") this.action = "ITEM"
-}
+    if (playerHP.isLow || enemyHP.isLow) {
+      this._taskQueue.addTask(new Task('battle-health-low'))
+    }
 
-Battle.prototype.selectUp = function () {
-    if (this.enteringBattle) return
+    playerUI.resetSelection()
+    this._action = 'FIGHT'
+    this._hasChosenAction = false
+    this.refreshMenuDisplay()
+    await enemyUI.writeText('What will you do?')
+    playerUI.show()
+    this._isBusy = false
+    this._taskQueue.addTask(new Task('enable-input'))
+  }
 
-    if (!this.hasChosenAction) {
-        if (this.action === "ITEM") this.action = "FIGHT"
-        if (this.action === "RUN") this.action = "PKMN"
-    } else if (this.action === "FIGHT") {
-        if (1 < this.pokemon1AttackNumber) {
-            this.pokemon1AttackNumber--
-        } else {
-            this.pokemon1AttackNumber = this.pokemon1.amountOfAttacks
+  async handleBattleEnd(wasLoss: boolean): Promise<void> {
+    await Delay.delay(500)
+    const componentsMap = this._battleComponents as unknown as Record<string, { hide(): void }>
+    for (const key in componentsMap) {
+      componentsMap[key].hide()
+    }
+
+    await Delay.delay(500)
+    const { playerUI, enemyUI, playerHP, enemyHP } = this._battleComponents
+    playerUI.resetSelection()
+    enemyUI.reset()
+    playerHP.reset()
+    enemyHP.reset()
+    this._selectedTrainer = null
+    this._fleeing = false
+    this._faintMessage = false
+    this._faintMessageConfirmed = false
+    this._isBusy = false
+
+    this._taskQueue.addTask(new Task('npc-interaction-end'))
+    this._taskQueue.addTask(new Task('enable-input'))
+    if (!wasLoss) {
+      this._taskQueue.addTask(new Task('simulate-input', ' '))
+    }
+  }
+
+  async handleBattle(action: unknown): Promise<void> {
+    if (this.recentlyReceivedInput() || this.recentlyReceivedMessage()) return
+
+    if (typeof action === 'string') {
+      switch (action) {
+        case 'selectNextMove':
+        case 'selectNextAnswer':
+          this.selectDown()
+          return
+        case 'selectPreviousMove':
+        case 'selectPreviousAnswer':
+          this.selectUp()
+          return
+        case 'selectLeft':
+          this.selectLeft()
+          return
+        case 'selectRight':
+          this.selectRight()
+          return
+        case 'back':
+          this.back()
+          return
+        default: {
+          const ui = this._battleComponents.playerUI as unknown as Record<string, (() => void) | undefined>
+          ui[action]?.()
+          return
         }
-    }
-}
-
-Battle.prototype.selectRight = function () {
-    if (this.hasChosenAction || this.enteringBattle) return
-    if (this.action === "FIGHT") this.action = "PKMN"
-    if (this.action === "ITEM") this.action = "RUN"
-}
-
-Battle.prototype.selectDown = function () {
-    if (this.enteringBattle) return
-
-    if (!this.hasChosenAction) {
-        if (this.action === "FIGHT") this.action = "ITEM"
-        if (this.action === "PKMN") this.action = "RUN"
-    } else if (this.action === "FIGHT") {
-        if (this.pokemon1AttackNumber < this.pokemon1.amountOfAttacks) {
-            this.pokemon1AttackNumber++
-        } else {
-            this.pokemon1AttackNumber = 1
-        }
-    }
-}
-
-Battle.prototype.select = function () {
-    if (this.enteringBattle) {
-        this.enteringBattle = false
-    } else if (this.faintMessage) {
-        this.faintMessage = false
-        this.faintMessageConfirmed = true
-    } else if (this.hasChosenAction && this.action === "FIGHT") {
-        this.hasChosenAttack = true
-        this.hasChosenAction = false
-    } else if (!this.hasChosenAction && this.action === "FIGHT") {
-        this.hasChosenAction = true
-    } else if (!this.hasChosenAction && this.action === "RUN") {
-        this.hasChosenAction = true
-    } else if (this.hasChosenAction && this.action === "RUN") {
-        this.fleeing = true
-    }
-}
-
-Battle.prototype.drawCursor = function () {
-    var x, y
-
-    if (!this.hasChosenAction) {
-        if (this.action === "FIGHT") { x = 75; y = 230 }
-        else if (this.action === "PKMN") { x = 155; y = 230 }
-        else if (this.action === "ITEM") { x = 75; y = 270 }
-        else if (this.action === "RUN") { x = 155; y = 270 }
-    } else if (this.action === "FIGHT") {
-        x = 75
-        y = this.pokemon1AttackNumber * 20 + 200
+      }
     }
 
-    context.beginPath()
-    context.moveTo(x, y)
-    context.lineTo(x + 5, y + 5)
-    context.lineTo(x, y + 10)
-    context.closePath()
-    context.fill()
-}
+    if (!action) {
+      await this.select()
+    }
+  }
 
-Battle.prototype.recentlyReceivedInput = function () { return (new Date() - this.lastInput) < this.inputDelay }
-Battle.prototype.recentlyReceivedMessage = function () { return (new Date() - this.lastMessage) < this.messageDelay }
+  private async finishBattle(playerLost: boolean): Promise<void> {
+    const { playerUI, enemyUI, playerHP } = this._battleComponents
+    playerUI.hide()
+    await Delay.delay(400)
+
+    const trainer = this._selectedTrainer
+    const message = playerLost
+      ? (trainer?.losingMessage ?? 'You were defeated!')
+      : (trainer?.winningMessage ?? 'You won the battle!')
+
+    await enemyUI.writeText(message)
+    await Delay.delay(500)
+
+    const outcome = playerLost ? trainer?.onLoss : trainer?.onWin
+    if (outcome && (outcome.name || outcome.action)) {
+      this._taskQueue.addTask(new Task(outcome.name, outcome.action))
+    }
+
+    this._taskQueue.addTask(new Task('battle-end', playerHP.isDead))
+    this._isBusy = false
+  }
+
+  handleSceneTransitionStart(action: unknown): void {
+    const payload = action as { level?: keyof typeof battleData } | undefined
+    if (!payload?.level) return
+    this._currentLevel = payload.level as keyof Levels
+    this._currentLevelData = this._battleData[payload.level]
+  }
+
+  async handleBattleStart(action: unknown): Promise<void> {
+    const payload = action as { fighter?: string } | undefined
+    const fighterKey = payload?.fighter
+    if (!this._currentLevelData || !fighterKey) {
+      throw new Error('Missing battle data for this map or fighter.')
+    }
+
+    const levelMap = this._currentLevelData as Record<string, TrainerBattleData | undefined>
+    const trainer = levelMap[fighterKey]
+    if (!trainer) {
+      throw new Error('Missing battle data for this fighter.')
+    }
+
+    this._selectedTrainer = trainer
+    this._pokemon1 = createDefaultBattler('Player', 50, 100)
+    this._pokemon2 = createDefaultBattler(trainer.name, trainer.level * 5, 100)
+    if (trainer.moves?.length) {
+      this._pokemon2.moves = trainer.moves.map((m) => ({ ...m }))
+      this._pokemon2.amountOfAttacks = this._pokemon2.moves.length
+    }
+
+    this._enteringBattle = true
+    this._hasChosenAction = false
+    this._hasChosenAttack = false
+    this._fleeing = false
+    this._faintMessage = false
+    this._faintMessageConfirmed = false
+    this._pokemon1AttackNumber = 1
+    this._pokemon2AttackNumber = 1
+    this._isBusy = true
+
+    const {
+      arena,
+      backdrop,
+      enemyFighter,
+      enemyUI,
+      playerFighter,
+      playerUI,
+      playerHP,
+      enemyHP
+    } = this._battleComponents
+
+    arena.set(trainer.arena)
+    enemyFighter.set(trainer.sprite)
+    enemyHP.setDamageCounter(trainer.damageToEnemy)
+    playerHP.setDamageCounter(trainer.damageToPlayer)
+    this.refreshMenuDisplay()
+
+    backdrop.show()
+    await Delay.delay(500)
+    arena.show()
+    await Delay.delay(500)
+    playerFighter.show()
+    enemyFighter.show()
+    await Delay.delay(500)
+    enemyUI.show()
+    await Delay.delay(500)
+    await enemyUI.writeText(`Wild ${this._pokemon2.name} appeared!`)
+    await Delay.delay(400)
+    await enemyUI.writeText(`${trainer.title} ${trainer.name} challenges you to a battle!`)
+    await Delay.delay(500)
+    playerHP.show()
+    enemyHP.show()
+    await Delay.delay(500)
+    await enemyUI.writeText(trainer.openingMessage)
+    await Delay.delay(600)
+    await enemyUI.writeText('Choose a move!')
+    await Delay.delay(400)
+    playerUI.show()
+    this._isBusy = false
+    this._taskQueue.addTask(new Task('battle-navigate-answer', null))
+  }
+}

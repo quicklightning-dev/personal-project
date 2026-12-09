@@ -8,12 +8,13 @@ export class Camera extends Observer {
   private _visibleWidth: number
   private _visibleHeight: number
   private _playerBoundaries: number[]
-  private _player: Player
+  private _player: Player | null = null
   private _view: CameraView
   private _cameraPosition: number[]
   private _taskQueue: TaskQueue
   private _currentLevel: keyof Levels
   private _storedBackgroundPositions: StoredBackgroundPositions
+
   constructor(
     taskQueue: TaskQueue,
     width: number,
@@ -33,6 +34,7 @@ export class Camera extends Observer {
     this._view = view
     this._cameraPosition = [0, 0]
   }
+
   handleUpdate({ name, action }: Task): void {
     switch (name) {
       case 'movement':
@@ -43,6 +45,7 @@ export class Camera extends Observer {
       break
     }
   }
+
   resetGym(): void {
     [
       'gymEntrance',
@@ -59,10 +62,12 @@ export class Camera extends Observer {
       'gymArena6',
     ].forEach(l => delete this._storedBackgroundPositions[l])
   }
+
   handleMovement(): void {
+    if (!this._player) return
     const [ left, top ] = this._player.screenPos
     const [ maxLeft, maxRight, maxTop, maxBottom] = this._playerBoundaries
-    let selectedMovement: keyof Movements = null
+    let selectedMovement: keyof Movements | null = null
     if (left > maxLeft) {
       selectedMovement = 'left'
     } else if (left < maxRight) {
@@ -77,6 +82,7 @@ export class Camera extends Observer {
     this.moveCamera(selectedMovement)
     this._taskQueue.addTask(new Task('npc-movement', selectedMovement))
   }
+
   handleSceneTransitionStart(action: any) {
     this._storedBackgroundPositions[this._currentLevel] = this.currentBackgroundPosition
     const {
@@ -89,7 +95,9 @@ export class Camera extends Observer {
     this.updateScroll(true) // snap under the transition fade
     if (level === 'home') this.resetGym()
   }
+
   moveCamera(direction: keyof Movements): void {
+    if (!this._player) return
     const { width, height } = this._player
     let [ x, y ] = this._cameraPosition
     const movements: Movements = {
@@ -102,13 +110,16 @@ export class Camera extends Observer {
     this._cameraPosition = [ x, y ]
     this.updateScroll()
   }
+
   updateScroll(immediate = false): void {
     const [x, y] = this._cameraPosition
     this._view.setScroll(x, y, immediate)
   }
+
   get currentBackgroundPosition(): number[] {
     return [...this._cameraPosition]
   }
+  
   init(player: Player): void {
     this._player = player
     this.updateScroll(true)

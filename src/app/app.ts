@@ -1,12 +1,17 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, afterNextRender } from '@angular/core'
+import Game from '../game'
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
   styleUrl: './app.css',
-  templateUrl: './app.html',
+  templateUrl: './app.html'
 })
 export class App {
-  protected readonly title = signal('pokemon-in-angular');
+  private game = new Game()
+
+  constructor() {
+    afterNextRender(() => {
+      void this.game.start()
+    })
+  }
 }

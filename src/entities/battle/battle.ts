@@ -1,145 +1,211 @@
 import { Delay, Task, TaskQueue } from '../../helpers'
 import { Observer } from '../'
-import { battleData, generalQuestions } from '../../data'
-import { BattleData, Levels, Question, QuestionData } from '../../interfaces'
+import { battleData, defaultMoves } from '../../data'
+import { BattleMove, Levels, TrainerBattleData } from '../../interfaces'
 import { PixiBattleComponents } from '../../render/pixi-battle'
+
+type TrainerBattleMap = Record<string, TrainerBattleData>
+
+function cloneMoves(moves: BattleMove[]): BattleMove[] {
+  return moves.map((move) => ({ ...move }))
+}
 
 export class Battle extends Observer {
   private _taskQueue: TaskQueue
   private _currentLevel: keyof Levels
-  private _currentQuestions: Question[]
-  private _currentQuestion: Question
-  private _currentLevelQuestionData: {
-    [key: string]: QuestionData
-  }
-  private _selectedQuestionData: QuestionData
-  private _battleData: BattleData
+  private _battleData: typeof battleData
+  private _currentLevelData: TrainerBattleMap | null = null
+  private _selectedTrainer: TrainerBattleData | null = null
   private _battleComponents: PixiBattleComponents
+  private _moves: BattleMove[] = cloneMoves(defaultMoves)
+  private _isBusy = false
+
   constructor(taskQueue: TaskQueue, currentLevel: keyof Levels, components: PixiBattleComponents) {
     super()
     this._acceptedTasks = new Set(['scene-transition-start', 'battle-start', 'battle-end', 'battle'])
     this._currentLevel = currentLevel
     this._taskQueue = taskQueue
     this._battleData = battleData
-    this._currentLevelQuestionData = battleData[currentLevel]
-    this._currentQuestions = null
-    this._selectedQuestionData = null
+    this._currentLevelData =
+      (this._battleData[currentLevel as keyof typeof battleData] as TrainerBattleMap | undefined) ?? null
     this._battleComponents = components
   }
+
   handleUpdate({ name, action }: Task): void {
     switch (name) {
       case 'battle-start':
-        this.handleBattleStart(action)
+        void this.handleBattleStart(action)
         break
       case 'battle-end':
-        this.handleBattleEnd(action)
+        void this.handleBattleEnd(Boolean(action))
         break
       case 'scene-transition-start':
         this.handleSceneTransitionStart(action)
-        break;
+        break
       case 'battle':
-        this.handleBattle(action)
-        break;
+        void this.handleBattle(action)
+        break
     }
   }
+
   async handleBattleEnd(wasLoss: boolean): Promise<void> {
     await Delay.delay(500)
-    for (const component in this._battleComponents) {
-      this._battleComponents[component].hide()
+    const componentsMap = this._battleComponents as unknown as Record<string, { hide(): void }>
+    for (const key in componentsMap) {
+      componentsMap[key].hide()
     }
+
     await Delay.delay(500)
     const { playerUI, enemyUI, playerHP, enemyHP } = this._battleComponents
     playerUI.resetSelection()
     enemyUI.reset()
     playerHP.reset()
     enemyHP.reset()
-    this._taskQueue.addTask(
-      new Task('npc-interaction-end')
-    )
-    this._taskQueue.addTask(
-      new Task('enable-input')
-    )
-    if(!wasLoss) {
+    this._selectedTrainer = null
+    this._isBusy = false
+
+    this._taskQueue.addTask(new Task('npc-interaction-end'))
+    this._taskQueue.addTask(new Task('enable-input'))
+    if (!wasLoss) {
       this._taskQueue.addTask(new Task('simulate-input', ' '))
     }
   }
-  async handleBattle(action: any): Promise<void> {
-    if(!action) {
-      this._taskQueue.addTask(
-        new Task('disable-input')
-      )
-      const { playerUI, enemyUI, playerHP, enemyHP, playerFighter, enemyFighter } = this._battleComponents
-      const isCorrect = playerUI.selectedAnswer === this._currentQuestion.correct
-      this._currentQuestion = this._currentQuestions.shift()
 
-      isCorrect
-      ? playerUI.setCorrect()
-      : playerUI.setWrong()
-      await Delay.delay(500)
-      this._taskQueue.addTask(new Task('battle-damage'))
-      if(isCorrect) {
+  async handleBattle(action: unknown): Promise<void> {
+    if (this._isBusy) return
+
+    if (typeof action === 'string') {
+      const ui = this._battleComponents.playerUI as unknown as Record<string, (() => void) | undefined>
+      ui[action]?.()
+      return
+    }
+
+    if (!action) {
+      this._isBusy = true
+      this._taskQueue.addTask(new Task('disable-input'))
+
+      const { playerUI, enemyUI, playerHP, enemyHP, playerFighter, enemyFighter } = this._battleComponents
+      const trainer = this._selectedTrainer
+      const moveIndex = playerUI.selectedMove
+      const move = this._moves[moveIndex] ?? defaultMoves[0]
+
+      if (move.pp <= 0) {
+        await enemyUI.writeText(`${move.name} has no PP left!`)
+        await Delay.delay(500)
+        playerUI.show()
+        this._isBusy = false
+        this._taskQueue.addTask(new Task('enable-input'))
+        return
+      }
+
+      move.pp -= 1
+      this.refreshMoveLabels()
+
+      await enemyUI.writeText(`You used ${move.name}!`)
+      await Delay.delay(400)
+
+      const hit = Math.random() * 100 <= move.accuracy
+
+      if (hit) {
+        playerUI.setMoveHit()
+        this._taskQueue.addTask(new Task('battle-damage'))
+        const baseDamage = trainer?.damageToEnemy ?? Math.round(move.power * 0.4)
+        enemyHP.setDamageCounter(baseDamage)
         enemyHP.damage()
         await enemyFighter.damage()
       } else {
-        playerHP.damage()
-        await playerFighter.damage()
+        playerUI.setMoveMiss()
+        await enemyUI.writeText(`${move.name} missed!`)
       }
-      await Delay.delay(500)
-      playerUI.hide()
-      await Delay.delay(500)
-      if(playerHP.isDead || enemyHP.isDead) {
-        const {
-        winningMessage,
-        losingMessage,
-        onWin,
-        onLoss
-        } = this._selectedQuestionData
-        const message = playerHP.isDead
-        ? losingMessage
-        : winningMessage
-        await enemyUI.writeText(message)
-        await Delay.delay(500)
-        if(playerHP.isDead) {
-          const { name, action } = onLoss
-          if(name || action) this._taskQueue.addTask(new Task(name, action))
-        } else {
-          const { name, action } = onWin
-          this._taskQueue.addTask(new Task(name, action))
-        }
-        this._taskQueue.addTask(new Task('battle-end', playerHP.isDead))
+
+      await Delay.delay(400)
+
+      if (enemyHP.isDead) {
+        await this.finishBattle(false)
         return
       }
-      if(playerHP.isLow || enemyHP.isLow) {
+
+      const enemyName = trainer?.name ?? 'Opponent'
+      await enemyUI.writeText(`${enemyName} attacks!`)
+      await Delay.delay(400)
+      this._taskQueue.addTask(new Task('battle-damage'))
+      const counterDamage = trainer?.damageToPlayer ?? 20
+      playerHP.setDamageCounter(counterDamage)
+      playerHP.damage()
+      await playerFighter.damage()
+      await Delay.delay(400)
+
+      if (playerHP.isDead) {
+        await this.finishBattle(true)
+        return
+      }
+
+      if (playerHP.isLow || enemyHP.isLow) {
         this._taskQueue.addTask(new Task('battle-health-low'))
       }
+
       playerUI.resetSelection()
-      playerUI.setAnswers(this._currentQuestion.answers)
-      await enemyUI.writeText(this._currentQuestion.question)
-      await Delay.delay(500)
+      this.refreshMoveLabels()
+      await enemyUI.writeText('Choose a move!')
+      await Delay.delay(400)
       playerUI.show()
-      this._taskQueue.addTask(
-        new Task(
-          'enable-input'
-        )
-      )
-    } else {
-      this._battleComponents.playerUI[action]()
+      this._isBusy = false
+      this._taskQueue.addTask(new Task('enable-input'))
     }
   }
-  handleSceneTransitionStart({ level }: any): void {
-    this._currentLevel = level
-    this._currentLevelQuestionData = battleData[level]
+
+  private async finishBattle(playerLost: boolean): Promise<void> {
+    const { playerUI, enemyUI, playerHP } = this._battleComponents
+    playerUI.hide()
+    await Delay.delay(400)
+
+    const trainer = this._selectedTrainer
+    const message = playerLost
+      ? (trainer?.losingMessage ?? 'You were defeated!')
+      : (trainer?.winningMessage ?? 'You won the battle!')
+
+    await enemyUI.writeText(message)
+    await Delay.delay(500)
+
+    const outcome = playerLost ? trainer?.onLoss : trainer?.onWin
+    if (outcome && (outcome.name || outcome.action)) {
+      this._taskQueue.addTask(new Task(outcome.name, outcome.action))
+    }
+
+    this._taskQueue.addTask(new Task('battle-end', playerHP.isDead))
+    this._isBusy = false
   }
-  async handleBattleStart({ fighter }: any): Promise<void> {
-    if (!this._currentLevelQuestionData) throw new Error('Missing questions for this map.')
-    this._selectedQuestionData = this._currentLevelQuestionData[fighter]
-    if (!this._selectedQuestionData) throw new Error('Missing questions for this fighter.')
-    this._currentQuestions = this._selectedQuestionData.questions
-    ? [...this._selectedQuestionData.questions]
-    : [...generalQuestions]
-    this.shuffleQuestions()
-    this._currentQuestion = this._currentQuestions.shift()
-    const  {
+
+  private refreshMoveLabels(): void {
+    const labels = this._moves.map((m) => `${m.name} (${m.pp}/${m.maxPp})`)
+    this._battleComponents.playerUI.setMoves(labels)
+  }
+
+  handleSceneTransitionStart(action: unknown): void {
+    const payload = action as { level?: keyof typeof battleData } | undefined
+    if (!payload?.level) return
+    this._currentLevel = payload.level as keyof Levels
+    this._currentLevelData =
+      (this._battleData[payload.level] as TrainerBattleMap | undefined) ?? null
+  }
+
+  async handleBattleStart(action: unknown): Promise<void> {
+    const payload = action as { fighter?: string } | undefined
+    const fighterKey = payload?.fighter
+    if (!this._currentLevelData || !fighterKey) {
+      throw new Error('Missing battle data for this map or fighter.')
+    }
+
+    const trainer = this._currentLevelData[fighterKey]
+    if (!trainer) {
+      throw new Error('Missing battle data for this fighter.')
+    }
+
+    this._selectedTrainer = trainer
+    this._moves = cloneMoves(defaultMoves)
+    this._isBusy = true
+
+    const {
       arena,
       backdrop,
       enemyFighter,
@@ -149,20 +215,13 @@ export class Battle extends Observer {
       playerHP,
       enemyHP
     } = this._battleComponents
-    const {
-      arena: background,
-      name,
-      sprite,
-      damageToEnemy,
-      damageToPlayer,
-      title,
-      openingMessage,
-    } = this._selectedQuestionData
-    arena.set(background)
-    enemyFighter.set(sprite)
-    enemyHP.setDamageCounter(damageToEnemy)
-    playerHP.setDamageCounter(damageToPlayer)
-    playerUI.setAnswers(this._currentQuestion.answers)
+
+    arena.set(trainer.arena)
+    enemyFighter.set(trainer.sprite)
+    enemyHP.setDamageCounter(trainer.damageToEnemy)
+    playerHP.setDamageCounter(trainer.damageToPlayer)
+    this.refreshMoveLabels()
+
     backdrop.show()
     await Delay.delay(500)
     arena.show()
@@ -172,67 +231,17 @@ export class Battle extends Observer {
     await Delay.delay(500)
     enemyUI.show()
     await Delay.delay(500)
-    await enemyUI.writeText(`${title} ${name} challenges you to a battle!`)
+    await enemyUI.writeText(`${trainer.title} ${trainer.name} challenges you to a battle!`)
     await Delay.delay(500)
     playerHP.show()
     enemyHP.show()
     await Delay.delay(500)
-    await enemyUI.writeText(openingMessage)
-    await Delay.delay(1000)
-    await enemyUI.writeText(this._currentQuestion.question)
-    await Delay.delay(500)
+    await enemyUI.writeText(trainer.openingMessage)
+    await Delay.delay(800)
+    await enemyUI.writeText('Choose a move!')
+    await Delay.delay(400)
     playerUI.show()
-    this._taskQueue.addTask(
-      new Task(
-        'battle-navigate-answer',
-        null
-      )
-    )
-  }
-  shuffleQuestions(): void {
-    for(let i = 0; i < this._currentQuestions.length; i++) {
-      const randomNum = Math.floor(Math.random() * this._currentQuestions.length)
-      const placeHolder = this._currentQuestions[i]
-      this._currentQuestions[i] = this._currentQuestions[randomNum]
-      this._currentQuestions[randomNum] = placeHolder
-    }
-  }
-  // writeText() {
-  //   this.content = ''
-  //   this._writingIntervalId = window.setInterval(() => {
-  //     if (!this._currentWritingText.length) {
-  //       clearInterval(this._writingIntervalId)
-  //       return
-  //     }
-  //     const letter = this._currentWritingText.shift()
-  //     this.content = this.content + letter
-  //   }, 50)
-  // }
-  loadPlayerUI(): void {
-    throw new Error('Method not implemented.')
-  }
-  beginQuestion(): void {
-    throw new Error('Method not implemented.')
-  }
-  loadHealthBars(): void {
-    throw new Error('Method not implemented.')
-  }
-  showOpeningMessage(): void {
-    throw new Error('Method not implemented.')
-  }
-  showStartingMessage(): void {
-    throw new Error('Method not implemented.')
-  }
-  loadEnemyUI(): void {
-    throw new Error('Method not implemented.')
-  }
-  loadInCharacters(): void {
-    throw new Error('Method not implemented.')
-  }
-  setupBattleBackground(): void {
-    throw new Error('Method not implemented.')
-  }
-  setupBackdrop(): void {
-    throw new Error('Method not implemented.')
+    this._isBusy = false
+    this._taskQueue.addTask(new Task('battle-navigate-answer', null))
   }
 }

@@ -1,7 +1,5 @@
-import { QuestionData } from "./";
+import { TrainerBattleData } from './'
 
 export interface BattleData {
-  [key: string]: {
-    [key: string]: QuestionData
-  }
+  [key: string]: TrainerBattleData
 }

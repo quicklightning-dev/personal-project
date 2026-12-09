@@ -1,14 +1,16 @@
 import { Task, TaskQueue } from "../helpers";
 import { KeyTable } from '../interfaces'
 import { Observer } from "./";
+
 export class Input extends Observer {
   private _isDisabled: boolean
   private _currentMode: keyof KeyTable
   private _movementKeys: Set<string>
   private _taskQueue: TaskQueue
   private _keyTable: KeyTable
-  private _walkingInterval: number
+  private _walkingInterval: number | null = null
   private _isWalking: boolean
+  
   constructor(taskQueue: TaskQueue) {
     super()
     this._isDisabled = true
@@ -52,12 +54,15 @@ export class Input extends Observer {
       }
     }
   }
+
   get isDisabled(): boolean {
     return this._isDisabled
   }
+
   set isDisabled(bool: boolean) {
     this._isDisabled = bool
   }
+
   handleUpdate({ name, action }: Task): void {
     switch (name) {
       case 'scene-transition-start':
@@ -92,37 +97,48 @@ export class Input extends Observer {
         break
     }
   }
+
   handleStartGame(): void {
     this._currentMode = 'walking'
   }
+
   handleSimulateInput(key: string) {
     this.handleInput({ key } as KeyboardEvent)
   }
+
   handleDisableInput() {
     this.isDisabled = true
   }
+
   handleEnableInput() {
     this.isDisabled = false
   }
+
   handleBattleNavigateAnswer(): void {
     this.isDisabled = false
     this._currentMode = 'battle'
   }
+
   handleBattleStart() {
     this.isDisabled = true
   }
+
   handleNPCInteractionEnd() {
     this._currentMode = 'walking'
   }
+
   handleNPCInteractionStart(): void {
     this._currentMode = 'dialogue'
   }
+
   handleSceneTransitionStart(): void {
     this.isDisabled = true
   }
+
   handleSceneTransitionEnd(): void {
     this.isDisabled = false
   }
+
   handleInput({ key }: KeyboardEvent): void {
     if(this.isDisabled) return
     const keyTable = this._keyTable[this._currentMode]
@@ -132,11 +148,13 @@ export class Input extends Observer {
     this._taskQueue.addTask(new Task(name, action))
     if (name === 'movement') this.startWalkingLoop(name, action)
   }
+
   handleWalkingLogic({ key }: KeyboardEvent) {
     if(this._movementKeys.has(key)) {
       this.stopWalkingLoop()
     }
   }
+  
   startWalkingLoop(name: any, action: any) {
     this._isWalking = true
     this._walkingInterval = window.setInterval(() => {
@@ -144,10 +162,15 @@ export class Input extends Observer {
       this._taskQueue.addTask(new Task(name, action))
     }, 200)
   }
+
   stopWalkingLoop() {
-    clearInterval(this._walkingInterval)
+    if (this._walkingInterval !== null) {
+      clearInterval(this._walkingInterval)
+      this._walkingInterval = null
+    }
     this._isWalking = false
   }
+
   init(): void {
     window.addEventListener('keydown', this.handleInput.bind(this))
     window.addEventListener('keyup', this.handleWalkingLogic.bind(this))

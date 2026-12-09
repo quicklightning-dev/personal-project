@@ -4,11 +4,10 @@ import { Levels, SoundFile } from '../interfaces'
 
 export class Sound extends Observer {
   private _resolveUrl: (file: string) => string
-  private _sounds : {
-    [key: string]: HTMLAudioElement
-  }
+  private _sounds: { [key: string]: HTMLAudioElement } | null = null
   private _isMuted: boolean
   private _currentLevel: string
+  
   constructor(currentLevel: string, resolveUrl: (file: string) => string) {
     super()
     this._acceptedTasks = new Set([
@@ -29,21 +28,25 @@ export class Sound extends Observer {
     this._isMuted = true
     this._currentLevel = currentLevel
   }
+
   get isMuted(): boolean {
     return this._isMuted
   }
+
   set isMuted(bool: boolean) {
     this._isMuted = bool
     for (const key in this._sounds) {
       this._sounds[key].volume = this._isMuted ? 0 : .05
     }
   }
+
   stopAllSounds(): void {
     for(const key in this._sounds) {
       this._sounds[key].pause()
       this._sounds[key].currentTime = 0
     }
   }
+  
   handleUpdate({ name, action }: Task): void {
     switch (name) {
       case 'start-game':
@@ -80,23 +83,32 @@ export class Sound extends Observer {
   handleStartGame(): void {
     this.playMapSound(this._currentLevel)
   }
+
   handleWallBump(): void {
-    this._sounds.wall.play()
+    this._sounds?.['wall']?.play()
   }
-  handleSelect(): void {
-    this._sounds.select.currentTime = 0
-    this._sounds.select.play()
+
+handleSelect(): void {
+  const selectSound = this._sounds?.['select']
+  if (selectSound) {
+    selectSound.currentTime = 0
+    void selectSound.play()
   }
+}
+
   handleBattleEnd(): void {
     this.stopAllSounds()
     this.playMapSound(this._currentLevel)
   }
+
   handleBattleDamage(): void {
-    this._sounds.battleDamage.play()
+    this._sounds?.['battleDamage']?.play()
   }
+
   handleBattleHealthLow(): void {
-    this._sounds.lowHealth.play()
+    this._sounds?.['lowHealth']?.play()
   }
+
   handleBattleStart(): void {
     this.stopAllSounds()
     let sound = null
@@ -117,11 +129,16 @@ export class Sound extends Observer {
         sound = 'battleStart'
       break
     }
-    this._sounds[sound].play()
+    
+    if (this._sounds && sound) {
+      void this._sounds[sound]?.play()
+    }
   }
+
   handleToggleSound(): void {
     this.isMuted = !this.isMuted
   }
+
   playMapSound(level: string) {
     let sound = null
     switch(level) {
@@ -157,8 +174,11 @@ export class Sound extends Observer {
         sound = 'casino'
       break
     }
-    this._sounds[sound] && this._sounds[sound].play()
+    if (this._sounds && sound) {
+      void this._sounds[sound]?.play()
+    }
   }
+
   async handleSceneTransitionStart({ level }: any): Promise<void> {
     this._currentLevel = level
     if ([
@@ -169,10 +189,11 @@ export class Sound extends Observer {
       'gymArena5PostBattle'
     ].some(l => l === level)) return
     this.stopAllSounds()
-    this._sounds.doorEnter.play()
+    void this._sounds?.['doorEnter']?.play()
     await Delay.delay(500)
     this.playMapSound(level)
   }
+  
   async loadSound(
     file: string,
     key:string,
