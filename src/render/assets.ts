@@ -1,19 +1,23 @@
 /**
- * Asset URL registry. Importing an image through Vite returns its served/hashed
- * URL, so paths live in one place. Assets currently sit under `docs/assets`
- * (legacy build dir); a later milestone can relocate them without touching
- * call sites.
+ * Asset URL registry for Angular. Assets under `docs/assets` are copied to
+ * `/assets/...` by `angular.json`, so URLs live in one place without relying
+ * on Vite-specific `import.meta.glob` or `?url` imports.
  */
 export function assetUrl(relativePath: string): string {
-  const normalized = relativePath.replace(/^\/+/, '')
-  return new URL(`../../${normalized}`, import.meta.url).href
+  const normalized = relativePath
+    .replace(/^\/+/, '')
+    .replace(/^docs\/assets\//, '')
+  return `/assets/${normalized}`
 }
 
-export const playerSheetUrl = assetUrl('docs/assets/images/players/player.png')
-export const loadingScreenUrl = assetUrl('docs/assets/images/loading-screen.png')
+export const playerSheetUrl = assetUrl('images/players/player.png')
+export const loadingScreenUrl = assetUrl('images/loading-screen.png')
 
 export const PLAYER_SHEET_URL = playerSheetUrl
 export const LOADING_SCREEN_URL = loadingScreenUrl
+
+export const pressStartUrl = assetUrl('fonts/PressStart2P-Regular.ttf')
+export const fireRedUrl = assetUrl('fonts/Pokmon-FireRed--LeafGreen-Font-Recreation.ttf')
 
 /** Pixel fonts (matching the legacy game) for crisp pixel-art text. */
 export const FONT_PRESS_START = 'Press Start 2P'
@@ -31,69 +35,34 @@ export async function loadFonts(): Promise<void> {
   }))
 }
 
-/**
- * All map background art, bundled via Vite glob and keyed by filename. The level
- * data references maps by path (e.g. './assets/images/maps/home.png'); we match
- * on the basename so no per-map import is needed.
- */
-const mapModules = import.meta.glob('../../docs/assets/images/maps/*.png', {
-  eager: true,
-  query: '?url',
-  import: 'default'
-}) as Record<string, string>
-
-const MAP_BY_FILE: Record<string, string> = {}
-for (const fullPath in mapModules) {
-  const file = fullPath.split('/').pop() as string
-  MAP_BY_FILE[file] = mapModules[fullPath]
+function fileNameFromPath(assetPath: string): string {
+  const cleanPath = assetPath.split('?')[0].split('#')[0]
+  return decodeURIComponent(cleanPath.split('/').pop() ?? '')
 }
 
-/** Resolve a bundled map URL from a level's data `path` (matches on basename). */
+/** Resolve a map URL from a level's data `path` (matches on basename). */
 export function mapUrlForPath(jsonPath: string): string {
-  const file = jsonPath.split('/').pop() as string
-  const url = MAP_BY_FILE[file]
-  if (!url) throw new Error(`No bundled map found for "${jsonPath}" (file: ${file})`)
-  return url
+  const file = fileNameFromPath(jsonPath)
+  if (!file) {
+    throw new Error(`No map file found for "${jsonPath}"`)
+  }
+  return assetUrl(`images/maps/${file}`)
 }
 
-/** All character/NPC spritesheets (the players/ dir), keyed by filename. */
-const spriteModules = import.meta.glob('../../docs/assets/images/players/*.png', {
-  eager: true,
-  query: '?url',
-  import: 'default'
-}) as Record<string, string>
-
-const SPRITE_BY_FILE: Record<string, string> = {}
-for (const fullPath in spriteModules) {
-  const file = fullPath.split('/').pop() as string
-  SPRITE_BY_FILE[file] = spriteModules[fullPath]
-}
-
-/** Resolve a bundled sprite URL from a data `path` (matches on basename). */
+/** Resolve a character/NPC sprite URL from a data `path` (matches on basename). */
 export function spriteUrlForPath(jsonPath: string): string {
-  const file = jsonPath.split('/').pop() as string
-  const url = SPRITE_BY_FILE[file]
-  if (!url) throw new Error(`No bundled sprite found for "${jsonPath}" (file: ${file})`)
-  return url
+  const file = fileNameFromPath(jsonPath)
+  if (!file) {
+    throw new Error(`No sprite file found for "${jsonPath}"`)
+  }
+  return assetUrl(`images/players/${file}`)
 }
 
-/** All audio files (the audio/ dir), keyed by filename. */
-const audioModules = import.meta.glob('../../docs/assets/audio/*.mp3', {
-  eager: true,
-  query: '?url',
-  import: 'default'
-}) as Record<string, string>
-
-const AUDIO_BY_FILE: Record<string, string> = {}
-for (const fullPath in audioModules) {
-  const file = fullPath.split('/').pop() as string
-  AUDIO_BY_FILE[file] = audioModules[fullPath]
-}
-
-/** Resolve a bundled audio URL from a data `path` (matches on basename). */
+/** Resolve an audio URL from a data `path` (matches on basename). */
 export function audioUrlForPath(jsonPath: string): string {
-  const file = jsonPath.split('/').pop() as string
-  const url = AUDIO_BY_FILE[file]
-  if (!url) throw new Error(`No bundled audio found for "${jsonPath}" (file: ${file})`)
-  return url
+  const file = fileNameFromPath(jsonPath)
+  if (!file) {
+    throw new Error(`No audio file found for "${jsonPath}"`)
+  }
+  return assetUrl(`audio/${file}`)
 }
