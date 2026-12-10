@@ -1,7 +1,7 @@
 import { AfterViewInit, Component, OnDestroy } from '@angular/core';
-import { PixiApp } from '../render/pixi-app';
-import { PixiFadeView } from '../render/pixi-fade-view';
-import { TitleScene } from '../render/title-scene';
+import { PixiApp } from '../render/pixiApp';
+import { PixiFadeView } from '../render/pixiFadeView';
+import { TitleScene } from '../render/titleScene';
 
 @Component({
   selector: 'app-root',

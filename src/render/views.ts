@@ -9,13 +9,13 @@
 export type Direction = 'up' | 'down' | 'left' | 'right'
 
 /** One tile = one player frame in screen pixels (top-down 32x64, matching the legacy grid). */
-export const TILE_WIDTH = 32
-export const TILE_HEIGHT = 64
+export const TileWidth = 32
+export const TileHeight = 64
 
 /** Per-tick position smoothing — replaces the old CSS `transition: 500ms`. */
-export const TWEEN_FACTOR = 0.25
+export const TweenFactor = 0.25
 /** Snap threshold (px) so eased positions settle exactly on target. */
-export const SNAP_EPSILON = 0.5
+export const SnapEpsilon = 0.5
 
 /**
  * Duration (ms) of one tile of movement. Matches the Input walk-repeat interval
@@ -23,11 +23,11 @@ export const SNAP_EPSILON = 0.5
  * (each tile's glide finishes exactly as the next step begins) — the smooth
  * grid-walk feel of the old Pokémon games, rather than move-pause-move.
  */
-export const MOVE_DURATION_MS = 200
+export const MoveDurationMs = 200
 
-/** Ease a current value toward a target by TWEEN_FACTOR, snapping when within `epsilon`. */
-export function easeToward(current: number, target: number, epsilon: number = SNAP_EPSILON): number {
-  const next = current + (target - current) * TWEEN_FACTOR
+/** Ease a current value toward a target by TweenFactor, snapping when within `epsilon`. */
+export function easeToward(current: number, target: number, epsilon: number = SnapEpsilon): number {
+  const next = current + (target - current) * TweenFactor
   return Math.abs(target - next) < epsilon ? target : next
 }
 

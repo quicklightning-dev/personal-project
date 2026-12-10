@@ -1,4 +1,4 @@
-import { PixiFadeView } from './pixi-fade-view'
+import { PixiFadeView } from './pixiFadeView'
 
 export interface TitleView {
   hide(): void | Promise<void>

@@ -1,9 +1,9 @@
 import { Graphics } from 'pixi.js'
 import { FadeView, easeToward } from './views'
-import { VIEW_WIDTH, VIEW_HEIGHT } from './pixi-app'
+import { ViewWidth, ViewHeight } from './pixiApp'
 
 /** Alpha snap threshold — fine, since alpha is 0..1 (not pixels). */
-const ALPHA_EPSILON = 0.01
+const AlphaEpsilon = 0.01
 
 /**
  * Full-screen black overlay whose alpha eases toward a target. Replaces the old
@@ -14,7 +14,7 @@ export class PixiFadeView implements FadeView {
   private _target = 0
 
   constructor() {
-    this.root = new Graphics().rect(0, 0, VIEW_WIDTH, VIEW_HEIGHT).fill(0x000000)
+    this.root = new Graphics().rect(0, 0, ViewWidth, ViewHeight).fill(0x000000)
     this.root.alpha = 0
   }
 
@@ -27,6 +27,6 @@ export class PixiFadeView implements FadeView {
   }
 
   update(): void {
-    this.root.alpha = easeToward(this.root.alpha, this._target, ALPHA_EPSILON)
+    this.root.alpha = easeToward(this.root.alpha, this._target, AlphaEpsilon)
   }
 }

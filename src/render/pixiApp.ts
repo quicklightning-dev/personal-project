@@ -1,8 +1,8 @@
 import { Application, Container, Graphics, Text } from 'pixi.js'
 
 /** Logical game resolution — matches the old #root viewport (640x384). */
-export const VIEW_WIDTH = 640
-export const VIEW_HEIGHT = 384
+export const ViewWidth = 640
+export const ViewHeight = 384
 
 /** Recursively set Text resolution so glyphs rasterize crisp at the on-screen scale. */
 function setTextResolution(node: Container, resolution: number): void {
@@ -41,7 +41,7 @@ export class PixiApp {
     this.world = new Container()
     this.ui = new Container()
     this.overlay = new Container()
-    this._mask = new Graphics().rect(0, 0, VIEW_WIDTH, VIEW_HEIGHT).fill(0xffffff)
+    this._mask = new Graphics().rect(0, 0, ViewWidth, ViewHeight).fill(0xffffff)
   }
 
   async init(mount: HTMLElement): Promise<this> {
@@ -69,9 +69,9 @@ export class PixiApp {
   fit(): void {
     const sw = this.app.screen.width
     const sh = this.app.screen.height
-    const scale = Math.min(sw / VIEW_WIDTH, sh / VIEW_HEIGHT)
-    const x = (sw - VIEW_WIDTH * scale) / 2
-    const y = (sh - VIEW_HEIGHT * scale) / 2
+    const scale = Math.min(sw / ViewWidth, sh / ViewHeight)
+    const x = (sw - ViewWidth * scale) / 2
+    const y = (sh - ViewHeight * scale) / 2
     // Keep the clip mask locked to the scene's transform.
     this.scene.scale.set(scale)
     this.scene.position.set(x, y)
